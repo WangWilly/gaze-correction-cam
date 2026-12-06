@@ -1,0 +1,8 @@
+# Windows dependencies for gaze correction on video files.
+# (pyproject.toml also lists pyobjc, which only installs on macOS, and dlib,
+#  which needs a C++ compiler on Windows; neither is needed here.)
+tensorflow>=2.19.0,<3.0.0
+mediapipe>=0.10.32,<0.11.0
+opencv-python>=4.11.0.86,<5.0.0.0
+pyyaml>=6.0.3,<7.0.0
+imageio-ffmpeg>=0.5.1
