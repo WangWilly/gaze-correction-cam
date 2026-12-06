@@ -315,18 +315,22 @@ class MediaPipeFacePredictor(FacePredictor):
     LEFT_EYE_CORNERS = (474, 476)
     RIGHT_EYE_CORNERS = (471, 469)
 
-    def __init__(self, model_path: str = "./models/face_landmarker.task"):
+    def __init__(self, model_path: str = "./models/face_landmarker.task", image_mode: bool = False):
         """
         Initialize MediaPipe face predictor.
 
         Args:
             model_path: Path to MediaPipe face landmarker model
+            image_mode: Detect every frame independently instead of tracking.
+                Slower, but it doesn't drop faces between frames; use it for
+                recorded video files.
         """
         import mediapipe as mp
         from time import time
 
         self._mp = mp
         self._start_time = time()
+        self._image_mode = image_mode
 
         BaseOptions = mp.tasks.BaseOptions
         FaceLandmarker = mp.tasks.vision.FaceLandmarker
@@ -335,7 +339,7 @@ class MediaPipeFacePredictor(FacePredictor):
 
         options = FaceLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=model_path),
-            running_mode=VisionRunningMode.VIDEO,
+            running_mode=VisionRunningMode.IMAGE if image_mode else VisionRunningMode.VIDEO,
         )
         self.landmarker = FaceLandmarker.create_from_options(options)
 
@@ -352,9 +356,14 @@ class MediaPipeFacePredictor(FacePredictor):
         from time import time
 
         h, w = bgr_frame.shape[:2]
-        mp_image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=bgr_frame)
-        timestamp_ms = int((time() - self._start_time) * 1000)
-        result = self.landmarker.detect_for_video(mp_image, timestamp_ms)
+        # MediaPipe expects RGB data for SRGB images
+        rgb_frame = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
+        mp_image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb_frame)
+        if self._image_mode:
+            result = self.landmarker.detect(mp_image)
+        else:
+            timestamp_ms = int((time() - self._start_time) * 1000)
+            result = self.landmarker.detect_for_video(mp_image, timestamp_ms)
 
         if not result.face_landmarks:
             return []
@@ -519,6 +528,10 @@ class MediaPipeFacePredictor(FacePredictor):
 
     def get_name(self) -> str:
         return "mediapipe"
+
+    def close(self) -> None:
+        """Release the MediaPipe landmarker."""
+        self.landmarker.close()
 
 
 ################################################################################
